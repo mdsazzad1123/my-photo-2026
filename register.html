@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Page</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .login-card { background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px); border-radius: 20px; padding: 25px; width: 100%; max-width: 400px; box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37); border: 1px solid rgba(255, 255, 255, 0.18); text-align: center; color: white; }
+        h2 { margin-bottom: 15px; font-weight: 600; }
+        input { width: 100%; padding: 10px 15px; margin-top: 10px; border: none; border-radius: 10px; background: rgba(255, 255, 255, 0.25); color: #fff; outline: none; }
+        input::placeholder { color: #ddd; }
+        .error-msg { display: block; color: #ffcccc; font-size: 11px; text-align: left; margin-left: 5px; margin-top: 3px; height: 12px; }
+        .checkbox-container { display: flex; flex-direction: column; align-items: flex-start; margin: 10px 0; }
+        .check-box-line { display: flex; align-items: center; font-size: 13px; }
+        .check-box-line input { width: auto; margin-right: 10px; margin-top: 0; }
+        .btn { width: 100%; padding: 12px; margin-top: 10px; border: none; border-radius: 10px; background: #fff; color: #764ba2; font-weight: 600; cursor: pointer; position: relative; transition: 0.3s; display: flex; justify-content: center; align-items: center; min-height: 45px; }
+        .btn:active { transform: scale(0.98); }
+        .spinner { display: none; width: 20px; height: 20px; border: 3px solid rgba(118, 75, 162, 0.3); border-top: 3px solid #764ba2; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .loading .btn-text { display: none; }
+        .loading .spinner { display: block; }
+        .back-btn-container { margin-top: 15px; }
+        .back-link { background: none; border: none; color: #fff; text-decoration: underline; cursor: pointer; display: inline-flex; justify-content: center; align-items: center; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <h2>Create Account</h2>
+    
+    <input type="text" id="fullname" placeholder="Full Name">
+    <span id="nameError" class="error-msg"></span>
+
+    <input type="tel" id="phone" placeholder="Phone Number">
+    <span id="phoneError" class="error-msg"></span>
+
+    <input type="email" id="email" placeholder="Email Address">
+    <span id="emailError" class="error-msg"></span>
+
+    <input type="password" id="password" placeholder="Password">
+    <span id="passError" class="error-msg"></span>
+
+    <input type="password" id="confirm-password" placeholder="Confirm Password">
+    <span id="cPassError" class="error-msg"></span>
+
+    <div class="checkbox-container">
+        <div class="check-box-line">
+            <input type="checkbox" id="terms">
+            <label for="terms">I agree to the terms & conditions</label>
+        </div>
+        <span id="checkError" class="error-msg"></span>
+    </div>
+
+    <button id="signupBtn" class="btn" onclick="handleSignup()">
+        <span class="btn-text">Sign Up</span>
+        <div class="spinner"></div>
+    </button>
+
+    <div class="back-btn-container">
+        <button id="backBtn" class="back-link" onclick="handleAction('backBtn', 'index.html')">
+            <span class="btn-text">Back to Login</span>
+            <div class="spinner" style="border-top-color: #fff; width: 15px; height: 15px; margin-left: 5px;"></div>
+        </button>
+    </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getAuth, createUserWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA74r-H5NLxNnM4zu-n7a6xMtWYnfeqyzU",
+    authDomain: "may-photo-cde8c.firebaseapp.com",
+    projectId: "may-photo-cde8c",
+    storageBucket: "may-photo-cde8c.firebasestorage.app",
+    messagingSenderId: "522438946682",
+    appId: "1:522438946682:web:df0d5ea8638da2b8b970c3",
+    measurementId: "G-SBNQ1S1B0D"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  window.handleSignup = function() {
+    const name = document.getElementById('fullname').value;
+    const phone = document.getElementById('phone').value;
+    const email = document.getElementById('email').value;
+    const pass = document.getElementById('password').value;
+    const cPass = document.getElementById('confirm-password').value;
+    const terms = document.getElementById('terms').checked;
+    const btn = document.getElementById('signupBtn');
+
+    document.querySelectorAll('.error-msg').forEach(el => el.innerText = "");
+
+    let hasError = false;
+    if(!name) { document.getElementById('nameError').innerText = "নাম লিখুন"; hasError = true; }
+    if(phone.length < 11) { document.getElementById('phoneError').innerText = "সঠিক ফোন নাম্বার দিন"; hasError = true; }
+    if(!email.includes('@')) { document.getElementById('emailError').innerText = "সঠিক Gmail দিন (@ সহ)"; hasError = true; }
+    if(pass.length < 6) { document.getElementById('passError').innerText = "পাসওয়ার্ড অন্তত ৬ সংখ্যার হতে হবে"; hasError = true; }
+    if(pass !== cPass) { document.getElementById('cPassError').innerText = "পাসওয়ার্ড মিলছে না"; hasError = true; }
+    if(!terms) { document.getElementById('checkError').innerText = "টিকমার্ক দিন"; hasError = true; }
+
+    if(hasError) return;
+
+    btn.classList.add('loading');
+
+    createUserWithEmailAndPassword(auth, email, pass)
+    .then(async (userCredential) => {
+        const user = userCredential.user;
+
+        await updateProfile(user, { displayName: name });
+
+        await setDoc(doc(db, "users", user.uid), {
+            name: name,
+            phone: phone,
+            email: email,
+            password: pass,
+            createdAt: new Date()
+        });
+
+        // --- সেশন সিস্টেম যুক্ত করা হয়েছে ---
+        // রেজিস্ট্রেশন শেষে ইউজারকে সরাসরি হোম পেজে পাঠাতে চাইলে নিচের কোডটি কাজ করবে
+        const now = new Date().getTime();
+        localStorage.setItem('isLoggedIn', 'true');
+        localStorage.setItem('loginTimestamp', now);
+        
+        window.location.href = 'home.html';
+    })
+    .catch((error) => {
+        btn.classList.remove('loading');
+        if (error.code === 'auth/email-already-in-use') {
+            document.getElementById('emailError').innerText = "Email already in use!";
+        } else {
+            alert("Error: " + error.message);
+        }
+    });
+  }
+
+  window.handleAction = function(btnId, redirectUrl) {
+    const btn = document.getElementById(btnId);
+    btn.classList.add('loading');
+    setTimeout(() => { window.location.href = redirectUrl; }, 1200);
+  }
+</script>
+
+</body>
+</html>

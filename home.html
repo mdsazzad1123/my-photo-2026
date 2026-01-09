@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home - Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        .top-banner {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1); 
+            backdrop-filter: blur(15px);
+            padding: 12px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3); 
+        }
+
+        .user-info h3 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #ffffff;
+            text-transform: capitalize;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .content {
+            padding: 20px 15px 50px 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .image-card {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 10px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .image-card img {
+            width: 100%;
+            height: auto;
+            border-radius: 15px;
+            display: block;
+            pointer-events: none;
+        }
+
+        #toast {
+            visibility: hidden;
+            min-width: 200px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 12px;
+            position: fixed;
+            z-index: 1001;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #764ba2; display: flex; justify-content: center; align-items: center; z-index: 9999;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid #fff; border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div id="loader"><div class="spinner"></div></div>
+<div id="toast">Downloading Started...</div>
+
+<header class="top-banner" id="mainHeader" style="display: none;">
+    <div class="user-info">
+        <h3 id="displayUsername">Loading...</h3>
+    </div>
+</header>
+
+<main class="content" id="mainContent" style="display: none;">
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { getFirestore, collection, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA74r-H5NLxNnM4zu-n7a6xMtWYnfeqyzU",
+    authDomain: "may-photo-cde8c.firebaseapp.com",
+    projectId: "may-photo-cde8c",
+    storageBucket: "may-photo-cde8c.firebasestorage.app",
+    messagingSenderId: "522438946682",
+    appId: "1:522438946682:web:df0d5ea8638da2b8b970c3",
+    measurementId: "G-SBNQ1S1B0D"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // --- সেশন ম্যানেজমেন্ট সিস্টেম শুরু ---
+  function checkSession() {
+      const loginTimestamp = localStorage.getItem('loginTimestamp');
+      const isLoggedIn = localStorage.getItem('isLoggedIn');
+      const currentTime = new Date().getTime();
+      const fifteenMinutes = 15 * 60 * 1000; 
+
+      if (!isLoggedIn || !loginTimestamp || (currentTime - loginTimestamp > fifteenMinutes)) {
+          handleLogout();
+      }
+  }
+
+  function handleLogout() {
+      localStorage.clear();
+      signOut(auth).then(() => {
+          window.location.href = 'login.html';
+      });
+  }
+
+  // ইউজার মাউস বা টাচ করলে সময় আপডেট হবে (যাতে সক্রিয় ইউজারের সেশন শেষ না হয়)
+  function updateActivity() {
+      if(localStorage.getItem('isLoggedIn') === 'true') {
+          localStorage.setItem('loginTimestamp', new Date().getTime());
+      }
+  }
+
+  window.addEventListener('mousedown', updateActivity);
+  window.addEventListener('touchstart', updateActivity);
+
+  // প্রতি ১ মিনিটে চেক করবে সেশন আছে কি না
+  setInterval(checkSession, 60000); 
+  // --- সেশন ম্যানেজমেন্ট সিস্টেম শেষ ---
+
+  let pressTimer;
+  window.startTimer = (url) => {
+    pressTimer = window.setTimeout(() => {
+        showToast();
+        downloadImg(url);
+    }, 1000);
+  };
+  window.stopTimer = () => clearTimeout(pressTimer);
+
+  async function downloadImg(url) {
+    try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const bUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = bUrl;
+        a.download = "Reward_Image_" + Date.now() + ".jpg";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    } catch (e) { alert("Download error!"); }
+  }
+
+  function showToast() {
+    const t = document.getElementById("toast");
+    t.className = "show";
+    setTimeout(() => { t.className = t.className.replace("show", ""); }, 3000);
+  }
+
+  function loadData() {
+    const q = query(collection(db, "banners"), orderBy("timestamp", "desc"));
+    onSnapshot(q, (snapshot) => {
+        const container = document.getElementById('mainContent');
+        container.innerHTML = "";
+        snapshot.forEach((doc) => {
+            const data = doc.data();
+            const card = document.createElement('div');
+            card.className = 'image-card';
+            card.innerHTML = `<img src="${data.link}" alt="Banner">`;
+            
+            card.onmousedown = () => startTimer(data.link);
+            card.onmouseup = () => stopTimer();
+            card.ontouchstart = () => startTimer(data.link);
+            card.ontouchend = () => stopTimer();
+            
+            container.appendChild(card);
+        });
+    });
+  }
+
+  onAuthStateChanged(auth, (user) => {
+    // সেশন চেক করা হচ্ছে
+    checkSession(); 
+
+    if (user && localStorage.getItem('isLoggedIn') === 'true') {
+        document.getElementById('displayUsername').innerText = user.displayName || "User";
+        document.getElementById('loader').style.display = 'none';
+        document.getElementById('mainHeader').style.display = 'flex';
+        document.getElementById('mainContent').style.display = 'flex';
+        loadData();
+    } else {
+        handleLogout();
+    }
+  });
+</script>
+
+</body>
+</html>
